@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../providers/patient_provider.dart';
 import '../widgets/patient_card.dart';
-import '../widgets/patient_search_bar.dart';
 
 class PatientListScreen extends StatefulWidget {
   const PatientListScreen({super.key});
@@ -13,6 +13,9 @@ class PatientListScreen extends StatefulWidget {
 }
 
 class _PatientListScreenState extends State<PatientListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearching = false;
+
   @override
   void initState() {
     super.initState();
@@ -22,21 +25,64 @@ class _PatientListScreenState extends State<PatientListScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _searchController.clear();
+        context.read<PatientProvider>().searchPatients('');
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.surfaceColor,
       appBar: AppBar(
-        title: const Text('Heltivo - Patients'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/dashboard'),
+        ),
+        title: _isSearching
+            ? _buildSearchField()
+            : const Text(
+                'Patients',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
         actions: [
+          IconButton(
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
           PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               switch (value) {
                 case 'sync':
                   context.go('/sync');
                   break;
+                case 'dashboard':
+                  context.go('/dashboard');
+                  break;
               }
             },
             itemBuilder: (BuildContext context) => [
+              const PopupMenuItem<String>(
+                value: 'dashboard',
+                child: ListTile(
+                  leading: Icon(Icons.dashboard),
+                  title: Text('Dashboard'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem<String>(
                 value: 'sync',
                 child: ListTile(
@@ -51,7 +97,7 @@ class _PatientListScreenState extends State<PatientListScreen> {
       ),
       body: Column(
         children: [
-          const PatientSearchBar(),
+          _buildFilterChips(),
           Expanded(
             child: Consumer<PatientProvider>(
               builder: (context, patientProvider, child) {
@@ -62,59 +108,182 @@ class _PatientListScreenState extends State<PatientListScreen> {
                 }
 
                 if (patientProvider.patients.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.people_outline,
-                          size: 64,
-                          color: Colors.grey[400],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          patientProvider.searchQuery.isEmpty
-                              ? 'No patients found'
-                              : 'No patients match your search',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.grey[600],
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Add a new patient to get started',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.grey[500],
-                              ),
-                        ),
-                      ],
-                    ),
-                  );
+                  return _buildEmptyState(patientProvider.searchQuery.isEmpty);
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: patientProvider.patients.length,
-                  itemBuilder: (context, index) {
-                    final patient = patientProvider.patients[index];
-                    return PatientCard(
-                      patient: patient,
-                      onTap: () {
-                        context.go('/patient/${patient.id}');
-                      },
-                    );
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    await patientProvider.loadPatients();
                   },
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: patientProvider.patients.length,
+                    itemBuilder: (context, index) {
+                      final patient = patientProvider.patients[index];
+                      return PatientCard(
+                        patient: patient,
+                        onTap: () {
+                          context.go('/patient/${patient.id}');
+                        },
+                      );
+                    },
+                  ),
                 );
               },
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           context.go('/patient/new');
         },
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Add Patient'),
+        backgroundColor: AppTheme.primaryColor,
+        foregroundColor: Colors.white,
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchController,
+      autofocus: true,
+      decoration: InputDecoration(
+        hintText: 'Search patients...',
+        border: InputBorder.none,
+        hintStyle: TextStyle(color: AppTheme.textHint),
+      ),
+      style: const TextStyle(fontSize: 16),
+      onChanged: (value) {
+        context.read<PatientProvider>().searchPatients(value);
+      },
+    );
+  }
+
+  Widget _buildFilterChips() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: Colors.white,
+      child: Consumer<PatientProvider>(
+        builder: (context, patientProvider, child) {
+          final totalCount = patientProvider.patients.length;
+          final unsyncedCount =
+              patientProvider.patients.where((p) => !p.isSynced).length;
+
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _FilterChip(
+                  label: 'All ($totalCount)',
+                  isSelected: true,
+                  onTap: () {},
+                ),
+                const SizedBox(width: 8),
+                _FilterChip(
+                  label: 'Pending Sync ($unsyncedCount)',
+                  isSelected: false,
+                  onTap: () {},
+                  color: AppTheme.warningColor,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(bool noPatients) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                noPatients ? Icons.people_outline : Icons.search_off,
+                size: 64,
+                color: AppTheme.primaryColor,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              noPatients ? 'No patients yet' : 'No results found',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              noPatients
+                  ? 'Add your first patient to get started'
+                  : 'Try adjusting your search terms',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            if (noPatients) ...[
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () => context.go('/patient/new'),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Patient'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final Color? color;
+
+  const _FilterChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chipColor = color ?? AppTheme.primaryColor;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? chipColor : chipColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: chipColor.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : chipColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 13,
+          ),
+        ),
       ),
     );
   }

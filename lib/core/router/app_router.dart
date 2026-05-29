@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import '../../features/auth/screens/dashboard_selection_screen.dart';
+import '../../features/dashboard/screens/provider_dashboard_screen.dart';
 import '../../features/patients/screens/patient_list_screen.dart';
 import '../../features/patients/screens/patient_form_screen.dart';
 import '../../features/patients/screens/patient_detail_screen.dart';
@@ -7,22 +8,29 @@ import '../../features/visits/screens/visit_form_screen.dart';
 import '../../features/visits/screens/visit_detail_screen.dart';
 import '../../features/sync/screens/sync_screen.dart';
 import '../../features/patient_portal/screens/patient_portal_screen.dart';
+import '../../features/patient_portal/screens/health_records_screen.dart';
+import '../../features/patient_portal/screens/appointments_screen.dart';
+import '../../features/patient_portal/screens/medications_screen.dart';
+import '../../features/patient_portal/screens/patient_profile_screen.dart';
 
 class AppRouter {
   static final GoRouter router = GoRouter(
     initialLocation: '/',
     routes: [
+      // Auth & Dashboard Selection
       GoRoute(
         path: '/',
         builder: (context, state) => const DashboardSelectionScreen(),
       ),
+      
+      // Provider Dashboard Routes
+      GoRoute(
+        path: '/dashboard',
+        builder: (context, state) => const ProviderDashboardScreen(),
+      ),
       GoRoute(
         path: '/patients',
         builder: (context, state) => const PatientListScreen(),
-      ),
-      GoRoute(
-        path: '/patient-portal',
-        builder: (context, state) => const PatientPortalScreen(),
       ),
       GoRoute(
         path: '/patient/new',
@@ -67,6 +75,28 @@ class AppRouter {
       GoRoute(
         path: '/sync',
         builder: (context, state) => const SyncScreen(),
+      ),
+      
+      // Patient Portal Routes
+      GoRoute(
+        path: '/patient-portal',
+        builder: (context, state) => const PatientPortalScreen(),
+      ),
+      GoRoute(
+        path: '/portal/records',
+        builder: (context, state) => const HealthRecordsScreen(),
+      ),
+      GoRoute(
+        path: '/portal/appointments',
+        builder: (context, state) => const AppointmentsScreen(),
+      ),
+      GoRoute(
+        path: '/portal/medications',
+        builder: (context, state) => const MedicationsScreen(),
+      ),
+      GoRoute(
+        path: '/portal/profile',
+        builder: (context, state) => const PatientProfileScreen(),
       ),
     ],
   );

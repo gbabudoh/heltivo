@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/models/visit.dart';
+import '../../../core/theme/app_theme.dart';
 
 class VisitCard extends StatelessWidget {
   final Visit visit;
@@ -14,56 +15,128 @@ class VisitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-          child: Icon(
-            Icons.medical_services,
-            color: Theme.of(context).primaryColor,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                _buildIcon(context),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _buildContent(context),
+                ),
+                _buildTrailing(),
+              ],
+            ),
           ),
         ),
-        title: Text(
+      ),
+    );
+  }
+
+  Widget _buildIcon(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: AppTheme.primaryColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        Icons.medical_services,
+        color: AppTheme.primaryColor,
+        size: 24,
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
           visit.chiefComplaint,
-          style: const TextStyle(fontWeight: FontWeight.w500),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary,
+              ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 4),
+        Row(
           children: [
-            Text(
-              DateFormat('MMM dd, yyyy').format(visit.visitDate),
-              style: TextStyle(color: Colors.grey[600]),
+            Icon(
+              Icons.calendar_today,
+              size: 12,
+              color: AppTheme.textSecondary,
             ),
-            if (visit.assessment != null && visit.assessment!.isNotEmpty)
-              Text(
-                visit.assessment!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.grey[500],
-                  fontSize: 12,
-                ),
+            const SizedBox(width: 4),
+            Text(
+              DateFormat('MMM dd, yyyy • HH:mm').format(visit.visitDate),
+              style: TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 12,
               ),
+            ),
           ],
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!visit.isSynced)
-              Icon(
-                Icons.sync_disabled,
-                color: Colors.orange[600],
-                size: 20,
-              ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right),
-          ],
+        if (visit.assessment != null && visit.assessment!.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            visit.assessment!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppTheme.textHint,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildTrailing() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (!visit.isSynced)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppTheme.warningColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              Icons.sync,
+              size: 14,
+              color: AppTheme.warningColor,
+            ),
+          ),
+        const SizedBox(height: 8),
+        Icon(
+          Icons.chevron_right,
+          color: AppTheme.textHint,
         ),
-        onTap: onTap,
-      ),
+      ],
     );
   }
 }
